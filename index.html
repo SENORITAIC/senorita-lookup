@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SENORITA Product Lookup</title>
+<meta name="description" content="Find a SENORITA product's code, barcode and price from a photo.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@400;600&display=swap">
+<meta name="theme-color" content="#2A211B">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="SENORITA">
+<style>
+  :root { --linen:#F4EFE6; --esp:#2A211B; --oak:#B98552; --or:#E2622A; --ord:#C4521E; --line:#E5DBCC;
+          --weave:repeating-linear-gradient(90deg, rgba(244,239,230,.045) 0 1px, transparent 1px 5px), repeating-linear-gradient(0deg, rgba(244,239,230,.045) 0 1px, transparent 1px 5px); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--esp); overflow:hidden; font:15px/1.45 Jost, "Segoe UI", Roboto, Arial, sans-serif; color:var(--linen); }
+  body { display:flex; flex-direction:column; height:100vh; height:100dvh; }
+  .hide { display:none !important; }
+  #app { flex:1; width:100%; border:0; display:block; background:var(--linen); }
+
+  /* install bar (only in the browser, never inside the installed app) */
+  #bar { background:var(--esp); background-image:var(--weave); padding:10px 12px; padding-top:max(10px, env(safe-area-inset-top)); display:flex; align-items:center; gap:10px; border-bottom:1.5px dashed rgba(185,133,82,.5); }
+  #bar img { width:36px; height:36px; border-radius:8px; flex:none; }
+  #bar .tx { flex:1; font-size:13.5px; line-height:1.35; }
+  #bar .tx b { display:block; font-size:14.5px; }
+  #bar button { border:0; border-radius:8px; font-family:inherit; font-weight:600; font-size:16px; line-height:1; cursor:pointer; }
+  #barInstall { background:var(--or); color:#fff; padding:10px 14px; }
+  #barClose { background:none; color:var(--linen); opacity:.7; padding:8px 6px; font-size:14px !important; font-weight:400 !important; }
+
+  /* opening screen */
+  #splash { position:fixed; inset:0; z-index:10; background:var(--esp); background-image:var(--weave); display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .45s; }
+  #splash.out { opacity:0; pointer-events:none; }
+  #splash svg { width:min(70vw, 300px); height:auto; }
+  #splash .warp line { stroke:rgba(244,239,230,.32); stroke-width:1.2; stroke-dasharray:130; stroke-dashoffset:130; animation:draw .6s ease-out forwards; }
+  #splash .weft path { fill:none; stroke-width:9; stroke-linecap:round; stroke-dasharray:300; stroke-dashoffset:300; animation:draw .65s ease-in-out forwards; }
+  .logo { font-family:"Times New Roman", Times, "Liberation Serif", serif; font-weight:700; }
+  #splash .logo { font-size:34px; letter-spacing:.5em; padding-left:.3em; margin-top:26px; opacity:0; animation:logo .7s 1.25s ease-out forwards; }
+  #splash .sub { font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--oak); margin-top:8px; opacity:0; animation:fade .5s 1.6s forwards; }
+  #splash .thread { width:180px; height:4px; background:rgba(229,219,204,.18); border-radius:2px; margin-top:26px; position:relative; overflow:visible; opacity:0; animation:fade .4s 1.8s forwards; }
+  #splash .thread i { position:absolute; left:0; top:0; bottom:0; width:12%; background:var(--or); border-radius:2px; animation:load 2.4s 1.8s ease-in-out infinite; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+  @keyframes logo { from { opacity:0; letter-spacing:.5em; } to { opacity:1; letter-spacing:.24em; } }
+  @keyframes fade { to { opacity:1; } }
+  @keyframes load { 0% { left:0; width:10%; } 50% { left:45%; width:40%; } 100% { left:90%; width:10%; } }
+  @media (prefers-reduced-motion: reduce) { #splash * { animation-duration:.01s !important; animation-delay:0s !important; } }
+
+  /* offline / not set up */
+  .panel { position:fixed; inset:0; z-index:20; background:var(--esp); background-image:var(--weave); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  .panel .arch { width:96px; margin-bottom:14px; }
+  .panel h1 { font-family:"Cormorant Garamond", Georgia, serif; font-weight:600; font-size:28px; margin:8px 0 6px; }
+  .panel p { color:rgba(244,239,230,.78); max-width:340px; margin:0 0 18px; }
+  .panel button { background:var(--or); color:#fff; border:0; border-radius:8px; padding:12px 22px; font-family:inherit; font-weight:600; font-size:16px; cursor:pointer; }
+  .panel code { background:rgba(244,239,230,.1); padding:2px 6px; border-radius:4px; font-size:13px; word-break:break-all; }
+</style>
+</head>
+<body>
+<div id="bar" class="hide" role="region" aria-label="Install">
+  <img src="icons/icon-192.png" alt="">
+  <div class="tx" id="barTx"><b>Install the SENORITA app</b>Opens straight from your home screen.</div>
+  <button id="barInstall" type="button">Install</button>
+  <button id="barClose" type="button" aria-label="Not now">Not now</button>
+</div>
+
+<iframe id="app" title="SENORITA Product Lookup" allow="camera; clipboard-read; clipboard-write; fullscreen; web-share"></iframe>
+
+<div id="splash" aria-hidden="true">
+  <svg viewBox="0 0 220 120" id="loom"><g class="warp"></g><g class="weft"></g></svg>
+  <div class="logo">SENORITA</div>
+  <div class="sub">Product Lookup</div>
+  <div class="thread"><i></i></div>
+</div>
+
+<div id="offline" class="panel hide">
+  <div class="arch" data-arch></div>
+  <div class="logo" style="font-size:22px;letter-spacing:.22em">SENORITA</div>
+  <h1>No internet</h1>
+  <p>Product Lookup needs the internet to search. Check Wi-Fi or mobile data, then try again.</p>
+  <button id="retry" type="button">Try again</button>
+</div>
+
+<div id="setup" class="panel hide">
+  <div class="arch" data-arch></div>
+  <div class="logo" style="font-size:22px;letter-spacing:.22em">SENORITA</div>
+  <h1>One step left</h1>
+  <p>Open <code>index.html</code> and paste your Apps Script web app link (it ends with <code>/exec</code>) on the <code>APP_URL</code> line.</p>
+</div>
+
+<script>
+  // ===================== THE ONLY LINE TO EDIT =====================
+  // Your web app link from Apps Script: Deploy → Manage deployments → Web app URL (ends with /exec)
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbyFy4RgbwuvmBf7ezMoSrUiuyCDtY0nHCFRAXuxaUUm-fVbpb_WkeOv1EKfcj--1CFklA/exec';
+  // =================================================================
+
+  (function () {
+    'use strict';
+    var $ = function (id) { return document.getElementById(id); };
+    var WEAVE = ['#B5603E', '#6F8792', '#8E9A5B', '#A87A8C'];
+    var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+
+    // ---------- loom opening ----------
+    var warp = '', weft = '';
+    for (var i = 0; i < 21; i++) warp += '<line x1="' + (10 + i * 10) + '" y1="0" x2="' + (10 + i * 10) + '" y2="120" style="animation-delay:' + (i * 0.025).toFixed(3) + 's"/>';
+    [30, 50, 70, 90].forEach(function (y, n) {
+      weft += '<path d="M0 ' + y + ' Q13.75 ' + (y - 7) + ' 27.5 ' + y + ' T55 ' + y + ' T82.5 ' + y + ' T110 ' + y + ' T137.5 ' + y + ' T165 ' + y + ' T192.5 ' + y + ' T220 ' + y + '" stroke="' + WEAVE[n] + '" style="animation-delay:' + (0.45 + n * 0.14).toFixed(2) + 's"/>';
+    });
+    $('loom').querySelector('.warp').innerHTML = warp;
+    $('loom').querySelector('.weft').innerHTML = weft;
+    var started = Date.now(), loaded = false, splashGone = false;
+    function hideSplash() {
+      if (splashGone) return;
+      var wait = Math.max(0, 1900 - (Date.now() - started));
+      setTimeout(function () { splashGone = true; $('splash').classList.add('out'); setTimeout(function () { $('splash').classList.add('hide'); }, 460); }, wait);
+    }
+    setTimeout(hideSplash, 15000);   // never keep people waiting behind the opening screen
+
+    // ---------- arch art for the panels ----------
+    function archSvg(k) {
+      var bands = '', w = '';
+      for (var i = 0; i < 13; i++) { var y = 34 + i * 7.5; bands += '<path d="M-6 ' + y + ' Q4 ' + (y - 3.5) + ' 14 ' + y + ' T34 ' + y + ' T54 ' + y + ' T74 ' + y + ' T94 ' + y + ' T114 ' + y + '" stroke="' + WEAVE[i % 4] + '" stroke-width="6.2" fill="none"/>'; }
+      for (var x = 13; x < 90; x += 5) w += '<line x1="' + x + '" y1="10" x2="' + x + '" y2="130" stroke="rgba(244,239,230,.38)" stroke-width="1"/>';
+      var a = 'M12 128 V52 A38 38 0 0 1 88 52 V128 Z';
+      return '<svg viewBox="0 0 100 132"><defs><clipPath id="sc' + k + '"><path d="' + a + '"/></clipPath></defs><rect x="12" y="14" width="76" height="114" fill="#F4EFE6" clip-path="url(#sc' + k + ')"/>' +
+        '<g clip-path="url(#sc' + k + ')">' + bands + w + '</g><path d="' + a + '" fill="none" stroke="#B98552" stroke-width="4"/><rect x="6" y="127" width="88" height="4" rx="1.5" fill="#8D6239"/></svg>';
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-arch]'), function (el, k) { el.innerHTML = archSvg(k); });
+
+    // ---------- open the web app inside the frame ----------
+    var ok = /^https:\/\/\S+$/.test(APP_URL) && APP_URL.indexOf('PASTE-') < 0;
+    if (!ok) { $('setup').classList.remove('hide'); hideSplash(); return; }
+    function appSrc() {
+      var q = new URLSearchParams(location.search), extra = ['app=1'];
+      if (q.get('page')) extra.push('page=' + encodeURIComponent(q.get('page')));
+      return APP_URL + (APP_URL.indexOf('?') >= 0 ? '&' : '?') + extra.join('&');
+    }
+    function openApp() {
+      if (!navigator.onLine) { $('offline').classList.remove('hide'); hideSplash(); return; }
+      $('offline').classList.add('hide');
+      loaded = false;
+      $('app').src = appSrc();
+    }
+    $('app').addEventListener('load', function () { if ($('app').src) { loaded = true; hideSplash(); } });
+    $('retry').onclick = openApp;
+    window.addEventListener('online', function () { if (!$('offline').classList.contains('hide')) openApp(); });
+    openApp();
+
+    // ---------- install bar ----------
+    function dismissedRecently() { try { return Date.now() - Number(localStorage.getItem('shell_bar_closed') || 0) < 3 * 86400000; } catch (e) { return false; } }
+    function showBar(text, canInstall) {
+      if (standalone || dismissedRecently()) return;
+      $('barTx').innerHTML = text;
+      $('barInstall').classList.toggle('hide', !canInstall);
+      $('bar').classList.remove('hide');
+    }
+    $('barClose').onclick = function () { $('bar').classList.add('hide'); try { localStorage.setItem('shell_bar_closed', String(Date.now())); } catch (e) { } };
+    var deferred = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); deferred = e;
+      showBar('<b>Install the SENORITA app</b>Opens straight from your home screen.', true);
+    });
+    $('barInstall').onclick = function () {
+      if (!deferred) return;
+      deferred.prompt();
+      (deferred.userChoice || Promise.resolve({})).then(function (c) { if (c && c.outcome === 'accepted') $('bar').classList.add('hide'); });
+      deferred = null;
+    };
+    window.addEventListener('appinstalled', function () {
+      $('bar').classList.add('hide');
+    });
+    var ua = navigator.userAgent || '', ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var mobile = ios || /Android|Mobile/i.test(ua);
+    setTimeout(function () {
+      if (deferred || standalone || !mobile) return;
+      if (ios) showBar('<b>Install on iPhone</b>In Safari tap Share, then “Add to Home Screen”.', false);
+      else if (/WhatsApp|FBAN|FBAV|Instagram|; wv\)/i.test(ua)) showBar('<b>Open in Chrome to install</b>Tap ⋮ and choose “Open in Chrome”.', false);
+      else showBar('<b>Install the SENORITA app</b>Tap ⋮ in Chrome, then “Install app” or “Add to Home screen”.', false);
+    }, 4000);
+
+    // ---------- works offline as a shell, opens instantly ----------
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
+    }
+  })();
+</script>
+</body>
+</html>

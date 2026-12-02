@@ -8,8 +8,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@400;600&display=swap">
 <meta name="theme-color" content="#2A211B">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -60,7 +60,7 @@
 </head>
 <body>
 <div id="bar" class="hide" role="region" aria-label="Install">
-  <img src="icons/icon-192.png" alt="">
+  <img src="icon-192.png" alt="">
   <div class="tx" id="barTx"><b>Install the SENORITA app</b>Opens straight from your home screen.</div>
   <button id="barInstall" type="button">Install</button>
   <button id="barClose" type="button" aria-label="Not now">Not now</button>
@@ -182,7 +182,7 @@
 
     // ---------- works offline as a shell, opens instantly ----------
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=2').catch(function () { }); });
     }
   })();
 </script>

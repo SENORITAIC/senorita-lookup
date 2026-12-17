@@ -1,4 +1,4 @@
-SENORITA PRODUCT LOOKUP - HOME-SCREEN APP (version 3: new icon)
+SENORITA PRODUCT LOOKUP - HOME-SCREEN APP (version 4: new professional icon - magnifier with hanger)
 =====================================================
 
 All files are in ONE folder now (no sub-folder), and index.html already has your

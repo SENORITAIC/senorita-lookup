@@ -1,6 +1,6 @@
 // SENORITA Product Lookup — keeps the app shell on the phone so it opens instantly.
 // The product search itself always comes live from the Apps Script web app.
-var CACHE = 'senorita-lookup-shell-v3';
+var CACHE = 'senorita-lookup-shell-v4';
 var FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png',
              './maskable-192.png', './maskable-512.png', './apple-touch-icon.png', './favicon-32.png'];
 

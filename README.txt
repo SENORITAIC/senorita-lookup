@@ -1,4 +1,4 @@
-SENORITA PRODUCT LOOKUP - HOME-SCREEN APP (version 2)
+SENORITA PRODUCT LOOKUP - HOME-SCREEN APP (version 3: new icon)
 =====================================================
 
 All files are in ONE folder now (no sub-folder), and index.html already has your

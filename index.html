@@ -57,6 +57,12 @@
   .panel p { color:rgba(244,239,230,.78); max-width:340px; margin:0 0 18px; }
   .panel button { background:var(--or); color:#fff; border:0; border-radius:8px; padding:12px 22px; font-family:inherit; font-weight:600; font-size:16px; cursor:pointer; }
   .panel code { background:rgba(244,239,230,.1); padding:2px 6px; border-radius:4px; font-size:13px; word-break:break-all; }
+
+  /* B6: Google sign-in sheet (Google only allows sign-in on this fixed address, so it runs here, not in the app frame) */
+  #gsi { z-index:30; }
+  #gsiBtn { min-height:44px; display:flex; justify-content:center; margin:4px 0 2px; }
+  #gsi .ghost { background:none; color:var(--linen); border:1px solid rgba(244,239,230,.45); margin-top:16px; font-weight:400; }
+  #gsi .err { color:#F2A38A; font-size:14px; min-height:20px; margin:10px 0 0; }
 </style>
 </head>
 <body>
@@ -82,6 +88,16 @@
   <h1>No internet</h1>
   <p>Product Lookup needs the internet to search. Check Wi-Fi or mobile data, then try again.</p>
   <button id="retry" type="button">Try again</button>
+</div>
+
+<div id="gsi" class="panel hide" role="dialog" aria-modal="true" aria-label="Sign in with Google">
+  <div class="arch" data-arch></div>
+  <div class="logo" style="font-size:22px;letter-spacing:.22em">SENORITA</div>
+  <h1>Sign in</h1>
+  <p>Choose your Gmail. HO approves every new email before it can be used.</p>
+  <div id="gsiBtn"></div>
+  <p class="err" id="gsiErr"></p>
+  <button class="ghost" id="gsiCancel" type="button">Cancel</button>
 </div>
 
 <div id="setup" class="panel hide">
@@ -148,6 +164,57 @@
     $('retry').onclick = openApp;
     window.addEventListener('online', function () { if (!$('offline').classList.contains('hide')) openApp(); });
     openApp();
+
+    // ---------- B6: "Sign in with Google" for the app inside the frame ----------
+    // The app asks with postMessage {lk:'gsi', cid}. Google Identity Services runs here (this fixed address is the one
+    // allowed in the Google client ID) and the ID token goes back ONLY to the frame that asked, inside our own iframe,
+    // from a Google Apps Script address. The token is checked again with Google on the server.
+    var APP_ORIGIN = (function () { try { return new URL(APP_URL).origin; } catch (e) { return ''; } })();
+    function trustedApp(o) { return /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(o) || o === APP_ORIGIN; }
+    function inOurFrame(w) {
+      var f = $('app').contentWindow;
+      for (var i = 0; w && i < 6; i++) {
+        if (w === f) return true;
+        if (w === window || w === w.parent) return false;
+        try { w = w.parent; } catch (e) { return false; }
+      }
+      return false;
+    }
+    var gsiLoad = null, gsiReq = null;
+    function loadGsi() {
+      if (gsiLoad) return gsiLoad;
+      gsiLoad = new Promise(function (res, rej) {
+        var s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+        s.onload = function () { if (window.google && google.accounts && google.accounts.id) res(google.accounts.id); else { gsiLoad = null; rej(new Error('Google sign-in could not start.')); } };
+        s.onerror = function () { gsiLoad = null; s.remove(); rej(new Error('Could not reach Google. Check the internet and try again.')); };
+        document.head.appendChild(s);
+      });
+      return gsiLoad;
+    }
+    function gsiReply(msg) { var r = gsiReq; gsiReq = null; $('gsi').classList.add('hide'); if (r) { try { r.win.postMessage(msg, r.origin); } catch (e) { } } }
+    function gsiStart(win, origin, cid, fresh) {
+      if (!/^[0-9]{6,20}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$/.test(cid)) { try { win.postMessage({ lk: 'gsi-error', msg: 'Google sign-in is not set up yet.' }, origin); } catch (e) { } return; }
+      if (gsiReq && gsiReq.win !== win) { try { gsiReq.win.postMessage({ lk: 'gsi-cancel' }, gsiReq.origin); } catch (e) { } }
+      gsiReq = { win: win, origin: origin };
+      $('gsiErr').textContent = '';
+      $('gsi').classList.remove('hide');
+      loadGsi().then(function (id) {
+        if (fresh) id.disableAutoSelect();
+        id.initialize({ client_id: cid, auto_select: !fresh, cancel_on_tap_outside: false, itp_support: true, use_fedcm_for_prompt: true, context: 'signin',
+          callback: function (r) { if (r && r.credential) gsiReply({ lk: 'gsi-token', token: String(r.credential) }); else $('gsiErr').textContent = 'Google sign-in did not finish. Please try again.'; } });
+        $('gsiBtn').innerHTML = '';
+        id.renderButton($('gsiBtn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', width: 280 });
+        id.prompt();
+      }).catch(function (e) { $('gsiErr').textContent = e.message; });
+    }
+    $('gsiCancel').onclick = function () { try { if (window.google && google.accounts) google.accounts.id.cancel(); } catch (e) { } gsiReply({ lk: 'gsi-cancel' }); };
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (!trustedApp(ev.origin) || !d || typeof d !== 'object' || !inOurFrame(ev.source)) return;
+      if (d.lk === 'gsi') gsiStart(ev.source, ev.origin, String(d.cid || ''), !!d.fresh);
+      else if (d.lk === 'gsi-out') loadGsi().then(function (id) { id.disableAutoSelect(); }).catch(function () { });
+    });
 
     // ---------- install bar ----------
     function dismissedRecently() { try { return Date.now() - Number(localStorage.getItem('shell_bar_closed') || 0) < 3 * 86400000; } catch (e) { return false; } }
